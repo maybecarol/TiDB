@@ -88,13 +88,15 @@
   </div>
 
   <script>
-    const API_URL = "http://127.0.0.1:8000";
+    // Uses current Render URL if hosted, or falls back to local FastAPI if opened directly as a file
+    const API_URL = window.location.protocol.startsWith("http")
+      ? window.location.origin
+      : "http://127.0.0.1:8000";
 
     const form = document.getElementById("employeeForm");
     const tableBody = document.getElementById("employeeTableBody");
     const statusBadge = document.getElementById("statusBadge");
 
-    // Check API connection
     async function checkHealth() {
       try {
         const res = await fetch(`${API_URL}/`);
@@ -102,12 +104,11 @@
         statusBadge.textContent = data.message || "Connected";
         statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 w-fit";
       } catch {
-        statusBadge.textContent = "API Disconnected (Check CORS / Server)";
+        statusBadge.textContent = "API Disconnected";
         statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 w-fit";
       }
     }
 
-    // Fetch & render all employees
     async function fetchEmployees() {
       try {
         const res = await fetch(`${API_URL}/employees`);
@@ -142,11 +143,10 @@
           </tr>
         `).join("");
       } catch (err) {
-        tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-500">Failed to load data. Make sure FastAPI is running with CORS enabled.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-500">Failed to load data from ${API_URL}.</td></tr>`;
       }
     }
 
-    // Create or Update employee
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("empId").value;
@@ -170,7 +170,6 @@
       fetchEmployees();
     });
 
-    // Populate form for editing
     function editEmployee(emp) {
       document.getElementById("empId").value = emp.id;
       document.getElementById("name").value = emp.name;
@@ -183,14 +182,12 @@
       document.getElementById("cancelBtn").classList.remove("hidden");
     }
 
-    // Delete employee
     async function deleteEmployee(id) {
       if (!confirm(`Delete employee #${id}?`)) return;
       await fetch(`${API_URL}/employees/${id}`, { method: "DELETE" });
       fetchEmployees();
     }
 
-    // Reset form back to Add mode
     function resetForm() {
       form.reset();
       document.getElementById("empId").value = "";
@@ -205,7 +202,6 @@
       }[m]));
     }
 
-    // Initialize
     checkHealth();
     fetchEmployees();
   </script>

@@ -200,3 +200,7 @@ def delete_employee(emp_id: int):
     db.close()
 
     return {"message": "Employee deleted"}
+
+@app.get("/health")
+def health():
+    return {"message": "Connected to TiDB"}
