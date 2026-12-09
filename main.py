@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine, Column, Integer, String, DECIMAL
 from sqlalchemy.orm import declarative_base, sessionmaker
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 import os
 
@@ -70,8 +71,8 @@ app.add_middleware(
 )
 
 @app.get("/")
-def home():
-    return {"message": "Connected to TiDB"}
+async def home():
+    return FileResponse("index.html")
 
 # Get all employees
 @app.get("/employees")
