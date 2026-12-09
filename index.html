@@ -99,10 +99,11 @@
 
     async function checkHealth() {
       try {
-        const res = await fetch(`${API_URL}/`);
-        const data = await res.json();
-        statusBadge.textContent = data.message || "Connected";
-        statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 w-fit";
+        const res = await fetch(`${API_URL}/employees`);
+        if (res.ok) {
+          statusBadge.textContent = "Connected to TiDB";
+          statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 w-fit";
+        }
       } catch {
         statusBadge.textContent = "API Disconnected";
         statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 w-fit";
