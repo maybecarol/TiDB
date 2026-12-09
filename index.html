@@ -88,95 +88,87 @@
   </div>
 
   <script>
+    // Uses current Render URL if hosted, or falls back to local FastAPI if opened directly as a file
     const API_URL = window.location.protocol.startsWith("http")
       ? window.location.origin
       : "http://127.0.0.1:8000";
 
     const form = document.getElementById("employeeForm");
-    const submitBtn = document.getElementById("submitBtn");
     const tableBody = document.getElementById("employeeTableBody");
     const statusBadge = document.getElementById("statusBadge");
 
     async function checkHealth() {
       try {
-        const res = await fetch(`${API_URL}/health`, { cache: "no-store" });
-        const data = await res.json();
-        statusBadge.textContent = data.message || "Connected to TiDB";
-        statusBadge.className = "badge ok";
+        const res = await fetch(`${API_URL}/employees`);
+        if (res.ok) {
+          statusBadge.textContent = "Connected to TiDB";
+          statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 w-fit";
+        }
       } catch {
         statusBadge.textContent = "API Disconnected";
-        statusBadge.className = "badge err";
+        statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 w-fit";
       }
     }
 
     async function fetchEmployees() {
       try {
-        // Cache-busting timestamp + no-store forces fresh data immediately
-        const res = await fetch(`${API_URL}/employees?t=${Date.now()}`, {
-          cache: "no-store",
-          headers: { "Cache-Control": "no-cache" }
-        });
+        const res = await fetch(`${API_URL}/employees`);
         const employees = await res.json();
 
         if (employees.length === 0) {
-          tableBody.innerHTML = `<tr><td colspan="6" class="empty">No employees found. Add one above!</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No employees found. Add one above!</td></tr>`;
           return;
         }
 
         tableBody.innerHTML = employees.map(emp => `
-          <tr>
-            <td style="color: #64748b; font-weight: 600;">#${emp.id}</td>
-            <td style="font-weight: 600; color: #0f172a;">${escapeHtml(emp.name)}</td>
-            <td>${emp.age}</td>
-            <td><span class="role-pill">${escapeHtml(emp.designation)}</span></td>
-            <td style="font-weight: 600;">${Number(emp.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-            <td class="actions">
-              <button class="btn-edit" onclick='editEmployee(${JSON.stringify(emp)})'>Edit</button>
-              <button class="btn-del" onclick="deleteEmployee(${emp.id})">Delete</button>
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3.5 px-4 font-medium text-slate-500">#${emp.id}</td>
+            <td class="py-3.5 px-4 font-medium text-slate-900">${escapeHtml(emp.name)}</td>
+            <td class="py-3.5 px-4 text-slate-600">${emp.age}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+                ${escapeHtml(emp.designation)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 font-medium text-slate-700">${Number(emp.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+            <td class="py-3.5 px-4 text-right space-x-2">
+              <button onclick='editEmployee(${JSON.stringify(emp)})'
+                class="text-indigo-600 hover:text-indigo-800 font-medium text-xs px-2.5 py-1 rounded hover:bg-indigo-50 transition cursor-pointer">
+                Edit
+              </button>
+              <button onclick="deleteEmployee(${emp.id})"
+                class="text-rose-600 hover:text-rose-800 font-medium text-xs px-2.5 py-1 rounded hover:bg-rose-50 transition cursor-pointer">
+                Delete
+              </button>
             </td>
           </tr>
         `).join("");
-      } catch {
-        tableBody.innerHTML = `<tr><td colspan="6" class="empty" style="color: #e11d48;">Failed to load employees.</td></tr>`;
+      } catch (err) {
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-500">Failed to load data from ${API_URL}.</td></tr>`;
       }
     }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      submitBtn.disabled = true;
-      const originalText = submitBtn.textContent;
-      submitBtn.textContent = "Saving...";
+      const id = document.getElementById("empId").value;
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        age: parseInt(document.getElementById("age").value, 10),
+        salary: parseFloat(document.getElementById("salary").value),
+        designation: document.getElementById("designation").value.trim()
+      };
 
-      try {
-        const id = document.getElementById("empId").value;
-        const payload = {
-          name: document.getElementById("name").value.trim(),
-          age: parseInt(document.getElementById("age").value, 10),
-          salary: parseFloat(document.getElementById("salary").value),
-          designation: document.getElementById("designation").value.trim()
-        };
+      const url = id ? `${API_URL}/employees/${id}` : `${API_URL}/employees`;
+      const method = id ? "PUT" : "POST";
 
-        const url = id ? `${API_URL}/employees/${id}` : `${API_URL}/employees`;
-        const method = id ? "PUT" : "POST";
+      await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
 
-        const res = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        if (!res.ok) throw new Error("Save failed");
-
-        resetForm();
-        await fetchEmployees();
-      } catch (err) {
-        alert("Error saving employee. Check console or API logs.");
-      } finally {
-        submitBtn.disabled = false;
-        if (submitBtn.textContent === "Saving...") {
-          submitBtn.textContent = originalText;
-        }
-      }
+      resetForm();
+      fetchEmployees();
     });
 
     function editEmployee(emp) {
@@ -187,21 +179,21 @@
       document.getElementById("designation").value = emp.designation;
 
       document.getElementById("formTitle").textContent = `Edit Employee #${emp.id}`;
-      submitBtn.textContent = "Update";
+      document.getElementById("submitBtn").textContent = "Update";
       document.getElementById("cancelBtn").classList.remove("hidden");
     }
 
     async function deleteEmployee(id) {
       if (!confirm(`Delete employee #${id}?`)) return;
       await fetch(`${API_URL}/employees/${id}`, { method: "DELETE" });
-      await fetchEmployees();
+      fetchEmployees();
     }
 
     function resetForm() {
       form.reset();
       document.getElementById("empId").value = "";
       document.getElementById("formTitle").textContent = "Add New Employee";
-      submitBtn.textContent = "Add";
+      document.getElementById("submitBtn").textContent = "Add";
       document.getElementById("cancelBtn").classList.add("hidden");
     }
 
