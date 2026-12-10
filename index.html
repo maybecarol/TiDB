@@ -87,6 +87,38 @@
     </div>
   </div>
 
+  <!-- AI Chatbot Card -->
+<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+    <h2 class="text-lg font-semibold text-slate-800 mb-4">
+        AI Employee Assistant
+    </h2>
+
+    <div
+        id="chatMessages"
+        class="border border-slate-200 rounded-lg p-4 h-80 overflow-y-auto bg-slate-50 mb-4 space-y-3"
+    >
+        <div class="text-slate-500 text-sm">
+            Ask questions about your employees.
+        </div>
+    </div>
+
+    <div class="flex gap-2">
+        <input
+            type="text"
+            id="chatInput"
+            placeholder="Ask something..."
+            class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+
+        <button
+            onclick="sendMessage()"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+        >
+            Send
+        </button>
+    </div>
+</div>
+
   <script>
     // Uses current Render URL if hosted, or falls back to local FastAPI if opened directly as a file
     const API_URL = window.location.protocol.startsWith("http")
@@ -202,6 +234,97 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
     }
+
+    async function sendMessage() {
+
+      const input = document.getElementById("chatInput");
+      const chatBox = document.getElementById("chatMessages");
+
+      const prompt = input.value.trim();
+
+      if (!prompt) return;
+
+      chatBox.innerHTML += `
+          <div>
+              <div class="font-semibold text-indigo-700">
+                  You
+              </div>
+              <div class="text-sm text-slate-700">
+                  ${escapeHtml(prompt)}
+              </div>
+          </div>
+      `;
+
+      input.value = "";
+
+      chatBox.innerHTML += `
+          <div id="loadingMessage">
+              <div class="font-semibold text-emerald-700">
+                  AI
+              </div>
+              <div class="text-sm text-slate-500">
+                  Thinking...
+              </div>
+          </div>
+      `;
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+
+          const response = await fetch(`${API_URL}/chat`, {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                  prompt: prompt
+              })
+          });
+
+          const data = await response.json();
+
+          document.getElementById("loadingMessage")?.remove();
+
+          chatBox.innerHTML += `
+              <div>
+                  <div class="font-semibold text-emerald-700">
+                      AI
+                  </div>
+                  <div class="text-sm text-slate-700 whitespace-pre-wrap">
+                      ${escapeHtml(data.response)}
+                  </div>
+              </div>
+          `;
+
+      } catch (error) {
+
+          document.getElementById("loadingMessage")?.remove();
+
+          chatBox.innerHTML += `
+              <div>
+                  <div class="font-semibold text-red-600">
+                      Error
+                  </div>
+                  <div class="text-sm text-red-500">
+                      Unable to contact AI service.
+                  </div>
+              </div>
+          `;
+      }
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  document
+      .getElementById("chatInput")
+      .addEventListener("keypress", function(event) {
+
+          if (event.key === "Enter") {
+              event.preventDefault();
+              sendMessage();
+          }
+  });
 
     checkHealth();
     fetchEmployees();

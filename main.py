@@ -5,10 +5,28 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from dotenv import load_dotenv
+from openai import OpenAI
 import os
 
 # Load environment variables
 load_dotenv()
+
+# ==========================
+# GenAI Configuration
+# ==========================
+
+GENAI_API_KEY = os.getenv("GENAI_API_KEY")
+GENAI_BASE_URL = os.getenv("GENAI_BASE_URL")
+GENAI_MODEL = os.getenv("GENAI_MODEL")
+
+llm_client = OpenAI(
+    api_key=GENAI_API_KEY,
+    base_url=GENAI_BASE_URL
+)
+
+# ==========================
+# Database Configuration
+# ==========================
 
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
@@ -21,7 +39,6 @@ DATABASE_URL = (
     f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 )
 
-# Create SQLAlchemy engine
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True
@@ -35,7 +52,10 @@ SessionLocal = sessionmaker(
 
 Base = declarative_base()
 
+# ==========================
 # Database Model
+# ==========================
+
 class Employee(Base):
     __tablename__ = "employees"
 
@@ -45,18 +65,30 @@ class Employee(Base):
     salary = Column(DECIMAL(10, 2))
     designation = Column(String(50))
 
+# ==========================
 # Pydantic Models
+# ==========================
+
 class EmployeeCreate(BaseModel):
     name: str
     age: int
     salary: float
     designation: str
 
+
 class EmployeeUpdate(BaseModel):
     name: str
     age: int
     salary: float
     designation: str
+
+
+class ChatRequest(BaseModel):
+    prompt: str
+
+# ==========================
+# FastAPI App
+# ==========================
 
 app = FastAPI(
     title="Employee Management API",
@@ -70,11 +102,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ==========================
+# Routes
+# ==========================
+
 @app.get("/")
 async def home():
     return FileResponse("index.html")
 
-# Get all employees
+
+# ==========================
+# Get All Employees
+# ==========================
+
 @app.get("/employees")
 def get_employees():
     db = SessionLocal()
@@ -96,7 +136,11 @@ def get_employees():
 
     return result
 
-# Get employee by ID
+
+# ==========================
+# Get Employee By ID
+# ==========================
+
 @app.get("/employees/{emp_id}")
 def get_employee(emp_id: int):
     db = SessionLocal()
@@ -123,7 +167,11 @@ def get_employee(emp_id: int):
         "designation": employee.designation
     }
 
-# Create employee
+
+# ==========================
+# Create Employee
+# ==========================
+
 @app.post("/employees")
 def create_employee(employee: EmployeeCreate):
     db = SessionLocal()
@@ -146,7 +194,11 @@ def create_employee(employee: EmployeeCreate):
         "id": new_employee.id
     }
 
-# Update employee
+
+# ==========================
+# Update Employee
+# ==========================
+
 @app.put("/employees/{emp_id}")
 def update_employee(
     emp_id: int,
@@ -177,7 +229,11 @@ def update_employee(
 
     return {"message": "Employee updated"}
 
-# Delete employee
+
+# ==========================
+# Delete Employee
+# ==========================
+
 @app.delete("/employees/{emp_id}")
 def delete_employee(emp_id: int):
     db = SessionLocal()
@@ -201,6 +257,70 @@ def delete_employee(emp_id: int):
 
     return {"message": "Employee deleted"}
 
+
+# ==========================
+# AI Chatbot Endpoint
+# ==========================
+
+@app.post("/chat")
+def chatbot(request: ChatRequest):
+    try:
+
+        db = SessionLocal()
+
+        employees = db.query(Employee).all()
+
+        employee_data = [
+            {
+                "id": emp.id,
+                "name": emp.name,
+                "age": emp.age,
+                "salary": float(emp.salary),
+                "designation": emp.designation
+            }
+            for emp in employees
+        ]
+
+        db.close()
+
+        response = llm_client.chat.completions.create(
+            model=GENAI_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": f"""
+                    You are an Employee Management Assistant.
+
+                    Use the employee data below to answer questions.
+
+                    Employee Data:
+                    {employee_data}
+                    """
+                },
+                {
+                    "role": "user",
+                    "content": request.prompt
+                }
+            ]
+        )
+
+        return {
+            "response": response.choices[0].message.content
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
+
+
+# ==========================
+# Health Check
+# ==========================
+
 @app.get("/health")
 def health():
-    return {"message": "Connected to TiDB"}
+    return {
+        "message": "Connected to TiDB"
+    }
