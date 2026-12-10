@@ -3,378 +3,245 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Management</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen py-10 px-4">
-
-  <div class="max-w-5xl mx-auto space-y-8">
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900">Employee Directory</h1>
-        <p class="text-sm text-slate-500">Manage your TiDB employee records</p>
-      </div>
-      <span id="statusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-200 text-slate-700 w-fit">
-        Checking API...
-      </span>
-    </div>
-
-    <!-- Form Card -->
-    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <h2 id="formTitle" class="text-lg font-semibold text-slate-800 mb-4">Add New Employee</h2>
-      <form id="employeeForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <input type="hidden" id="empId" />
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Full Name</label>
-          <input type="text" id="name" required placeholder="e.g. Aarav Sharma"
-            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Age</label>
-          <input type="number" id="age" required min="18" max="100" placeholder="28"
-            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Salary</label>
-          <input type="number" id="salary" required step="0.01" min="0" placeholder="75000.00"
-            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Designation</label>
-          <input type="text" id="designation" required placeholder="Software Engineer"
-            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div class="flex items-end gap-2">
-          <button type="submit" id="submitBtn"
-            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer">
-            Add
-          </button>
-          <button type="button" id="cancelBtn" onclick="resetForm()"
-            class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium py-2 px-3 rounded-lg text-sm transition cursor-pointer">
-            Cancel
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <!-- Employee Table Card -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-100 border-b border-slate-200 text-xs uppercase text-slate-600 font-semibold">
-              <th class="py-3.5 px-4">ID</th>
-              <th class="py-3.5 px-4">Name</th>
-              <th class="py-3.5 px-4">Age</th>
-              <th class="py-3.5 px-4">Designation</th>
-              <th class="py-3.5 px-4">Salary</th>
-              <th class="py-3.5 px-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="employeeTableBody" class="divide-y divide-slate-200 text-sm">
-            <tr>
-              <td colspan="6" class="py-8 text-center text-slate-400">Loading employees...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-    <!-- Floating AI Chatbot Widget -->
-  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+  <title>Employee Management & RAG Assistant</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 20px; background: #f4f6f9; color: #333; }
+    .container { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h1, h2 { margin-top: 0; color: #1e293b; }
+    .status { font-size: 0.9rem; color: #16a34a; margin-bottom: 15px; font-weight: 600; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
+    input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 100%; }
+    button { padding: 10px 15px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-danger { background: #ef4444; color: white; padding: 6px 10px; font-size: 0.85rem; }
+    .btn-edit { background: #f59e0b; color: white; padding: 6px 10px; font-size: 0.85rem; margin-right: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; }
     
-    <!-- Chat Dialog Box (Hidden by default) -->
-    <div id="chatWindow" class="hidden mb-4 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col transition-all">
-      
-      <!-- Header -->
-      <div class="bg-indigo-600 px-4 py-3.5 flex items-center justify-between text-white">
-        <div class="flex items-center gap-2">
-          <!-- Sparkles / AI Icon -->
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-          </svg>
-          <h2 class="text-sm font-semibold">AI Employee Assistant</h2>
-        </div>
-        <button onclick="toggleChat()" class="text-indigo-100 hover:text-white transition cursor-pointer" title="Close">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
+    /* RAG Upload Box */
+    .upload-box { background: #f8fafc; border: 1px dashed #94a3b8; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
+    .upload-row { display: flex; gap: 8px; margin-top: 8px; }
+    #uploadStatus { font-size: 0.85rem; margin-top: 6px; color: #2563eb; font-weight: 500; }
 
-      <!-- Messages Area -->
-      <div id="chatMessages" class="p-4 h-80 overflow-y-auto bg-slate-50 space-y-3">
-        <div class="text-slate-500 text-sm">
-          Ask questions about your employees.
-        </div>
-      </div>
+    /* Chat Box */
+    .chat-box { height: 360px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 10px 14px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; white-space: pre-wrap; }
+    .msg.user { background: #2563eb; color: white; align-self: flex-end; }
+    .msg.bot { background: #e2e8f0; color: #1e293b; align-self: flex-start; }
+    .chat-input-row { display: flex; gap: 8px; }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
 
-      <!-- Input Area -->
-      <div class="p-3 bg-white border-t border-slate-200 flex gap-2">
-        <input
-          type="text"
-          id="chatInput"
-          placeholder="Ask something..."
-          class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        <button
-          onclick="sendMessage()"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
-        >
-          Send
-        </button>
-      </div>
+<div class="container">
+  <!-- LEFT: EMPLOYEE CRUD -->
+  <div class="card">
+    <h1>Employee Directory</h1>
+    <p>Manage your TiDB employee records</p>
+    <div id="apiStatus" class="status">Checking API...</div>
+
+    <h2 id="formTitle">Add New Employee</h2>
+    <input type="hidden" id="empId" />
+    <div class="form-grid">
+      <input type="text" id="name" placeholder="Full Name" required />
+      <input type="number" id="age" placeholder="Age" required />
+      <input type="number" id="salary" placeholder="Salary" step="0.01" required />
+      <input type="text" id="designation" placeholder="Designation" required />
     </div>
+    <button class="btn-primary" onclick="saveEmployee()">Add</button>
+    <button class="btn-secondary" onclick="resetForm()">Cancel</button>
 
-    <!-- Floating Toggle Icon Button -->
-    <button
-      onclick="toggleChat()"
-      class="bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:scale-105 cursor-pointer flex items-center justify-center"
-      aria-label="Toggle AI Assistant"
-    >
-      <!-- Chat Icon -->
-      <svg id="chatOpenIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-      </svg>
-      <!-- Close Icon (Shown when open) -->
-      <svg id="chatCloseIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-      </svg>
-    </button>
-
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Age</th>
+          <th>Designation</th>
+          <th>Salary</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="employeeTable">
+        <tr><td colspan="6">Loading employees...</td></tr>
+      </tbody>
+    </table>
   </div>
 
-  <script>
-    // Uses current Render URL if hosted, or falls back to local FastAPI if opened directly as a file
-    const API_URL = window.location.protocol.startsWith("http")
-      ? window.location.origin
-      : "http://127.0.0.1:8000";
+  <!-- RIGHT: AI ASSISTANT + RAG FILE UPLOAD -->
+  <div class="card">
+    <h2>AI Employee Assistant</h2>
+    <p style="font-size: 0.9rem; color: #64748b;">Ask questions about your employees or uploaded documents.</p>
 
-    const form = document.getElementById("employeeForm");
-    const tableBody = document.getElementById("employeeTableBody");
-    const statusBadge = document.getElementById("statusBadge");
+    <!-- File Upload Section for ChromaDB -->
+    <div class="upload-box">
+      <strong>Upload Document to ChromaDB (PDF, DOCX, TXT)</strong>
+      <div class="upload-row">
+        <input type="file" id="docFile" accept=".pdf,.docx,.txt" />
+        <button class="btn-primary" onclick="uploadDocument()">Upload</button>
+      </div>
+      <div id="uploadStatus"></div>
+    </div>
 
-    async function checkHealth() {
-      try {
-        const res = await fetch(`${API_URL}/employees`);
-        if (res.ok) {
-          statusBadge.textContent = "Connected to TiDB";
-          statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 w-fit";
-        }
-      } catch {
-        statusBadge.textContent = "API Disconnected";
-        statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 w-fit";
-      }
+    <!-- Chat Messages -->
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot">Hello! Ask me about employee records or any company documents you upload above.</div>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Ask a question..." onkeypress="if(event.key==='Enter') sendMessage()" />
+      <button class="btn-primary" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_URL = "";
+
+  async function checkHealth() {
+    try {
+      const res = await fetch(`${API_URL}/health`);
+      const data = await res.json();
+      document.getElementById("apiStatus").innerText = `● ${data.message} | ChromaDB Chunks: ${data.indexed_chunks}`;
+    } catch {
+      document.getElementById("apiStatus").innerText = "● API Disconnected";
+      document.getElementById("apiStatus").style.color = "#ef4444";
     }
-
-    async function fetchEmployees() {
-      try {
-        const res = await fetch(`${API_URL}/employees`);
-        const employees = await res.json();
-
-        if (employees.length === 0) {
-          tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No employees found. Add one above!</td></tr>`;
-          return;
-        }
-
-        tableBody.innerHTML = employees.map(emp => `
-          <tr class="hover:bg-slate-50 transition">
-            <td class="py-3.5 px-4 font-medium text-slate-500">#${emp.id}</td>
-            <td class="py-3.5 px-4 font-medium text-slate-900">${escapeHtml(emp.name)}</td>
-            <td class="py-3.5 px-4 text-slate-600">${emp.age}</td>
-            <td class="py-3.5 px-4">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
-                ${escapeHtml(emp.designation)}
-              </span>
-            </td>
-            <td class="py-3.5 px-4 font-medium text-slate-700">${Number(emp.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-            <td class="py-3.5 px-4 text-right space-x-2">
-              <button onclick='editEmployee(${JSON.stringify(emp)})'
-                class="text-indigo-600 hover:text-indigo-800 font-medium text-xs px-2.5 py-1 rounded hover:bg-indigo-50 transition cursor-pointer">
-                Edit
-              </button>
-              <button onclick="deleteEmployee(${emp.id})"
-                class="text-rose-600 hover:text-rose-800 font-medium text-xs px-2.5 py-1 rounded hover:bg-rose-50 transition cursor-pointer">
-                Delete
-              </button>
-            </td>
-          </tr>
-        `).join("");
-      } catch (err) {
-        tableBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-500">Failed to load data from ${API_URL}.</td></tr>`;
-      }
-    }
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = document.getElementById("empId").value;
-      const payload = {
-        name: document.getElementById("name").value.trim(),
-        age: parseInt(document.getElementById("age").value, 10),
-        salary: parseFloat(document.getElementById("salary").value),
-        designation: document.getElementById("designation").value.trim()
-      };
-
-      const url = id ? `${API_URL}/employees/${id}` : `${API_URL}/employees`;
-      const method = id ? "PUT" : "POST";
-
-      await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      resetForm();
-      fetchEmployees();
-    });
-
-    function editEmployee(emp) {
-      document.getElementById("empId").value = emp.id;
-      document.getElementById("name").value = emp.name;
-      document.getElementById("age").value = emp.age;
-      document.getElementById("salary").value = emp.salary;
-      document.getElementById("designation").value = emp.designation;
-
-      document.getElementById("formTitle").textContent = `Edit Employee #${emp.id}`;
-      document.getElementById("submitBtn").textContent = "Update";
-      document.getElementById("cancelBtn").classList.remove("hidden");
-    }
-
-    async function deleteEmployee(id) {
-      if (!confirm(`Delete employee #${id}?`)) return;
-      await fetch(`${API_URL}/employees/${id}`, { method: "DELETE" });
-      fetchEmployees();
-    }
-
-    function resetForm() {
-      form.reset();
-      document.getElementById("empId").value = "";
-      document.getElementById("formTitle").textContent = "Add New Employee";
-      document.getElementById("submitBtn").textContent = "Add";
-      document.getElementById("cancelBtn").classList.add("hidden");
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
-    function toggleChat() {
-      const chatWindow = document.getElementById("chatWindow");
-      const openIcon = document.getElementById("chatOpenIcon");
-      const closeIcon = document.getElementById("chatCloseIcon");
-      const input = document.getElementById("chatInput");
-
-      chatWindow.classList.toggle("hidden");
-      openIcon.classList.toggle("hidden");
-      closeIcon.classList.toggle("hidden");
-
-      if (!chatWindow.classList.contains("hidden")) {
-        input.focus();
-      }
-    }
-
-    async function sendMessage() {
-
-      const input = document.getElementById("chatInput");
-      const chatBox = document.getElementById("chatMessages");
-
-      const prompt = input.value.trim();
-
-      if (!prompt) return;
-
-      chatBox.innerHTML += `
-          <div>
-              <div class="font-semibold text-indigo-700">
-                  You
-              </div>
-              <div class="text-sm text-slate-700">
-                  ${escapeHtml(prompt)}
-              </div>
-          </div>
-      `;
-
-      input.value = "";
-
-      chatBox.innerHTML += `
-          <div id="loadingMessage">
-              <div class="font-semibold text-emerald-700">
-                  AI
-              </div>
-              <div class="text-sm text-slate-500">
-                  Thinking...
-              </div>
-          </div>
-      `;
-
-      chatBox.scrollTop = chatBox.scrollHeight;
-
-      try {
-
-          const response = await fetch(`${API_URL}/chat`, {
-              method: "POST",
-              headers: {
-                  "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                  prompt: prompt
-              })
-          });
-
-          const data = await response.json();
-
-          document.getElementById("loadingMessage")?.remove();
-
-          chatBox.innerHTML += `
-              <div>
-                  <div class="font-semibold text-emerald-700">
-                      AI
-                  </div>
-                  <div class="text-sm text-slate-700 whitespace-pre-wrap">
-                      ${escapeHtml(data.response)}
-                  </div>
-              </div>
-          `;
-
-      } catch (error) {
-
-          document.getElementById("loadingMessage")?.remove();
-
-          chatBox.innerHTML += `
-              <div>
-                  <div class="font-semibold text-red-600">
-                      Error
-                  </div>
-                  <div class="text-sm text-red-500">
-                      Unable to contact AI service.
-                  </div>
-              </div>
-          `;
-      }
-
-      chatBox.scrollTop = chatBox.scrollHeight;
   }
 
-  document
-      .getElementById("chatInput")
-      .addEventListener("keypress", function(event) {
+  async function loadEmployees() {
+    const res = await fetch(`${API_URL}/employees`);
+    const employees = await res.json();
+    const tbody = document.getElementById("employeeTable");
+    if (!employees.length) {
+      tbody.innerHTML = `<tr><td colspan="6">No employees found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = employees.map(emp => `
+      <tr>
+        <td>${emp.id}</td>
+        <td>${emp.name}</td>
+        <td>${emp.age}</td>
+        <td>${emp.designation}</td>
+        <td>₹${emp.salary.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td>
+          <button class="btn-edit" onclick="editEmployee(${emp.id}, '${emp.name}', ${emp.age}, ${emp.salary}, '${emp.designation}')">Edit</button>
+          <button class="btn-danger" onclick="deleteEmployee(${emp.id})">Delete</button>
+        </td>
+      </tr>
+    `).join("");
+  }
 
-          if (event.key === "Enter") {
-              event.preventDefault();
-              sendMessage();
-          }
-  });
+  async function saveEmployee() {
+    const id = document.getElementById("empId").value;
+    const payload = {
+      name: document.getElementById("name").value,
+      age: parseInt(document.getElementById("age").value),
+      salary: parseFloat(document.getElementById("salary").value),
+      designation: document.getElementById("designation").value
+    };
 
-    checkHealth();
-    fetchEmployees();
-  </script>
+    const method = id ? "PUT" : "POST";
+    const url = id ? `${API_URL}/employees/${id}` : `${API_URL}/employees`;
+
+    await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    resetForm();
+    loadEmployees();
+  }
+
+  function editEmployee(id, name, age, salary, designation) {
+    document.getElementById("formTitle").innerText = "Edit Employee";
+    document.getElementById("empId").value = id;
+    document.getElementById("name").value = name;
+    document.getElementById("age").value = age;
+    document.getElementById("salary").value = salary;
+    document.getElementById("designation").value = designation;
+  }
+
+  async function deleteEmployee(id) {
+    if (!confirm("Delete this employee?")) return;
+    await fetch(`${API_URL}/employees/${id}`, { method: "DELETE" });
+    loadEmployees();
+  }
+
+  function resetForm() {
+    document.getElementById("formTitle").innerText = "Add New Employee";
+    document.getElementById("empId").value = "";
+    document.getElementById("name").value = "";
+    document.getElementById("age").value = "";
+    document.getElementById("salary").value = "";
+    document.getElementById("designation").value = "";
+  }
+
+  async function uploadDocument() {
+    const fileInput = document.getElementById("docFile");
+    const statusDiv = document.getElementById("uploadStatus");
+    if (!fileInput.files.length) {
+      statusDiv.innerText = "Please select a file first.";
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    statusDiv.innerText = "Embedding & indexing into ChromaDB...";
+    try {
+      const res = await fetch(`${API_URL}/upload`, {
+        method: "POST",
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Upload failed");
+      statusDiv.innerText = data.message;
+      fileInput.value = "";
+      checkHealth();
+    } catch (err) {
+      statusDiv.innerText = "Error: " + err.message;
+    }
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("chatInput");
+    const chatBox = document.getElementById("chatBox");
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    chatBox.innerHTML += `<div class="msg user">${prompt}</div>`;
+    input.value = "";
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const loadingId = "loading_" + Date.now();
+    chatBox.innerHTML += `<div class="msg bot" id="${loadingId}">Thinking...</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    try {
+      const res = await fetch(`${API_URL}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      document.getElementById(loadingId).innerText = data.response || data.detail;
+    } catch (err) {
+      document.getElementById(loadingId).innerText = "Error connecting to chatbot.";
+    }
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  checkHealth();
+  loadEmployees();
+</script>
 </body>
 </html>
