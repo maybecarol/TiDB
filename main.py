@@ -11,10 +11,7 @@ import os
 # Load environment variables
 load_dotenv()
 
-# ==========================
 # GenAI Configuration
-# ==========================
-
 GENAI_API_KEY = os.getenv("GENAI_API_KEY")
 GENAI_BASE_URL = os.getenv("GENAI_BASE_URL")
 GENAI_MODEL = os.getenv("GENAI_MODEL")
@@ -24,10 +21,7 @@ llm_client = OpenAI(
     base_url=GENAI_BASE_URL
 )
 
-# ==========================
 # Database Configuration
-# ==========================
-
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_HOST = os.getenv("DB_HOST")
@@ -52,10 +46,7 @@ SessionLocal = sessionmaker(
 
 Base = declarative_base()
 
-# ==========================
 # Database Model
-# ==========================
-
 class Employee(Base):
     __tablename__ = "employees"
 
@@ -65,10 +56,7 @@ class Employee(Base):
     salary = Column(DECIMAL(10, 2))
     designation = Column(String(50))
 
-# ==========================
 # Pydantic Models
-# ==========================
-
 class EmployeeCreate(BaseModel):
     name: str
     age: int
@@ -86,10 +74,7 @@ class EmployeeUpdate(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
 
-# ==========================
 # FastAPI App
-# ==========================
-
 app = FastAPI(
     title="Employee Management API",
     version="1.0"
@@ -102,19 +87,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ==========================
 # Routes
-# ==========================
-
 @app.get("/")
 async def home():
     return FileResponse("index.html")
 
 
-# ==========================
 # Get All Employees
-# ==========================
-
 @app.get("/employees")
 def get_employees():
     db = SessionLocal()
@@ -137,10 +116,7 @@ def get_employees():
     return result
 
 
-# ==========================
 # Get Employee By ID
-# ==========================
-
 @app.get("/employees/{emp_id}")
 def get_employee(emp_id: int):
     db = SessionLocal()
@@ -168,10 +144,7 @@ def get_employee(emp_id: int):
     }
 
 
-# ==========================
 # Create Employee
-# ==========================
-
 @app.post("/employees")
 def create_employee(employee: EmployeeCreate):
     db = SessionLocal()
@@ -195,10 +168,7 @@ def create_employee(employee: EmployeeCreate):
     }
 
 
-# ==========================
 # Update Employee
-# ==========================
-
 @app.put("/employees/{emp_id}")
 def update_employee(
     emp_id: int,
@@ -230,10 +200,7 @@ def update_employee(
     return {"message": "Employee updated"}
 
 
-# ==========================
 # Delete Employee
-# ==========================
-
 @app.delete("/employees/{emp_id}")
 def delete_employee(emp_id: int):
     db = SessionLocal()
@@ -258,16 +225,11 @@ def delete_employee(emp_id: int):
     return {"message": "Employee deleted"}
 
 
-# ==========================
 # AI Chatbot Endpoint
-# ==========================
-
 @app.post("/chat")
 def chatbot(request: ChatRequest):
+    db = SessionLocal()
     try:
-
-        db = SessionLocal()
-
         employees = db.query(Employee).all()
 
         employee_data = [
@@ -281,27 +243,35 @@ def chatbot(request: ChatRequest):
             for emp in employees
         ]
 
-        db.close()
+        # 👇 ADD YOUR CUSTOM CHATBOT INSTRUCTIONS HERE
+        system_prompt = f"""
+        You are an Employee Management Assistant for this company's directory.
+        Answer user questions strictly using the live Employee Data provided below.
+
+        Rules & Behavior:
+        - Be concise, polite, and direct.
+        - Format all salaries with commas and two decimal places (e.g., $75,000.00).
+        - If a user asks about an employee or detail not present in the data, politely state that you do not have that record.
+        - Do not invent or assume employee information.
+        - If asked unrelated questions (like general coding or trivia), remind the user that you only assist with employee directory records.
+
+        Employee Data:
+        {employee_data}
+        """
 
         response = llm_client.chat.completions.create(
             model=GENAI_MODEL,
             messages=[
                 {
                     "role": "system",
-                    "content": f"""
-                    You are an Employee Management Assistant.
-
-                    Use the employee data below to answer questions.
-
-                    Employee Data:
-                    {employee_data}
-                    """
+                    "content": system_prompt
                 },
                 {
                     "role": "user",
                     "content": request.prompt
                 }
-            ]
+            ],
+            temperature=0.2  # Keeps answers factual and grounded in your data
         )
 
         return {
@@ -313,12 +283,11 @@ def chatbot(request: ChatRequest):
             status_code=500,
             detail=str(e)
         )
+    finally:
+        db.close()  # Ensures the database connection always closes, even if the AI call fails
 
 
-# ==========================
 # Health Check
-# ==========================
-
 @app.get("/health")
 def health():
     return {
