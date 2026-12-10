@@ -250,7 +250,7 @@ def chatbot(request: ChatRequest):
 
         Rules & Behavior:
         - Be concise, polite, and direct.
-        - Format all salaries with commas and two decimal places (e.g., $75,000.00).
+        - Format all salaries with commas and two decimal places (e.g., ₹75,000.00).
         - If a user asks about an employee or detail not present in the data, politely state that you do not have that record.
         - Do not invent or assume employee information.
         - If asked unrelated questions (like general coding or trivia), remind the user that you only assist with employee directory records.
